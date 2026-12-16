@@ -41,6 +41,7 @@ import library.loss as loss_util
 import library.checkpoint_io as checkpoint_io
 import library.sampling as sampling
 import library.run_control as run_control
+from library.training_stats import TrainingStats
 import library.config_util as config_util
 from library.config_util import (
     ConfigSanitizer,
@@ -1833,6 +1834,8 @@ class NetworkTrainer:
             "resume": command_resume,
         }
 
+        csv_path = getattr(args, "training_stats_csv", None)
+        stats = TrainingStats(csv_path) if is_main_process and csv_path else None
         for epoch in range(epoch_to_start, num_train_epochs):
             accelerator.print(f"\nepoch {epoch+1}/{num_train_epochs}\n")
             current_epoch.value = epoch + 1
@@ -1860,6 +1863,10 @@ class NetworkTrainer:
 
                     # preprocess batch for each model
                     self.on_step_start(args, accelerator, network, text_encoders, unet, batch, weight_dtype, is_train=True)
+
+                    if stats is not None and accelerator.sync_gradients:
+                        # DeepSpeed may already update parameters during backward.
+                        stats.before_step(optimizer)
 
                     loss = self.forward_backward(
                         args,
@@ -1961,6 +1968,8 @@ class NetworkTrainer:
                     optimizer_train_fn()
 
                 current_loss = loss.detach().item()
+                if stats is not None and accelerator.sync_gradients:
+                    stats.write_step(optimizer, epoch + 1, global_step, current_loss, mean_norm, maximum_norm, keys_scaled)
                 loss_recorder.add(epoch=epoch, step=step, loss=current_loss)
                 avr_loss: float = loss_recorder.moving_average
                 logs = {"avr_loss": avr_loss}  # , "lr": lr_scheduler.get_last_lr()[0]}
@@ -2164,6 +2173,7 @@ def setup_parser() -> argparse.ArgumentParser:
     sai_model_spec.add_model_spec_arguments(parser)
     args_util.add_dataset_arguments(parser, True, True, True)
     args_util.add_training_arguments(parser, True)
+    parser.add_argument("--training_stats_csv", help="Write optimizer and LoRA statistics to this CSV on each training step.")
     args_util.add_masked_loss_arguments(parser)
     deepspeed_utils.add_deepspeed_arguments(parser)
     args_util.add_optimizer_arguments(parser)
