@@ -1,3 +1,4 @@
+# Modified in this fork to batch supported Prodigy updates for LoRA training.
 """Optimizer and learning-rate scheduler factory.
 
 Hosts the unified optimizer dispatcher (``get_optimizer``) covering AdamW /
@@ -252,7 +253,15 @@ def get_optimizer(args, trainable_params) -> tuple[str, str, object]:
 
             logger.info(f"use Prodigy optimizer | {optimizer_kwargs}")
             optimizer_class = prodigyopt.Prodigy
-            optimizer = optimizer_class(trainable_params, lr=lr, **optimizer_kwargs)
+            implementation = optimizer_class
+            is_lora = getattr(args, "network_module", None) in ("networks.lora", "networks.lora_anima")
+            if is_lora and optimizer_kwargs.keys() <= {"d_coef", "growth_rate"}:
+                from library.batched_prodigy import BatchedProdigy, SUPPORTED_VERSIONS
+
+                # Preserve the public optimizer name in checkpoint metadata.
+                if SUPPORTED_VERSIONS and torch.cuda.is_available():
+                    implementation = BatchedProdigy
+            optimizer = implementation(trainable_params, lr=lr, **optimizer_kwargs)
 
     elif optimizer_type == "Adafactor".lower():
         # 引数を確認して適宜補正する
