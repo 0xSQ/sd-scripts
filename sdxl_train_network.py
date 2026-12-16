@@ -1,3 +1,4 @@
+# Modified in this fork to support deterministic training and read-only latent caches.
 import argparse
 from typing import List, Optional, Union
 
@@ -12,12 +13,23 @@ import library.args as args_util
 import library.model_io as model_io
 from library.dataset import DatasetGroup, MinimalDataset
 import train_network
+from library import determinism
 from library.utils import setup_logging
 
 setup_logging()
 import logging
 
 logger = logging.getLogger(__name__)
+
+
+class PreparedLatentsStrategy(strategy_sd.SdSdxlLatentsCachingStrategy):
+    """Reject cache misses before VAE sampling can advance the training RNG."""
+
+    def cache_batch_latents(self, vae, image_infos, flip_aug, alpha_mask, random_crop):
+        raise RuntimeError(
+            f"Missing or invalid prepared SDXL latent for {image_infos[0].absolute_path}. "
+            "Prepare the complete cache with python -m tools.cache_latents --sdxl before training."
+        )
 
 
 class SdxlNetworkTrainer(train_network.NetworkTrainer):
@@ -76,10 +88,14 @@ class SdxlNetworkTrainer(train_network.NetworkTrainer):
         return [tokenize_strategy.tokenizer1, tokenize_strategy.tokenizer2]
 
     def get_latents_caching_strategy(self, args):
-        latents_caching_strategy = strategy_sd.SdSdxlLatentsCachingStrategy(
+        strict_disk = getattr(args, "force_deterministic", False) and args.cache_latents_to_disk
+        if strict_disk or getattr(args, "require_cached_latents", False):
+            if not args.cache_latents_to_disk or args.skip_cache_check:
+                raise ValueError("--require_cached_latents requires disk caching with cache checks enabled.")
+            return PreparedLatentsStrategy(False, True, args.vae_batch_size, False)
+        return strategy_sd.SdSdxlLatentsCachingStrategy(
             False, args.cache_latents_to_disk, args.vae_batch_size, args.skip_cache_check
         )
-        return latents_caching_strategy
 
     def get_text_encoding_strategy(self, args):
         return strategy_sdxl.SdxlTextEncodingStrategy()
@@ -169,6 +185,10 @@ class SdxlNetworkTrainer(train_network.NetworkTrainer):
 def setup_parser() -> argparse.ArgumentParser:
     parser = train_network.setup_parser()
     sdxl_train_util.add_sdxl_training_arguments(parser)
+    determinism.add_determinism_argument(parser)
+    parser.add_argument(
+        "--require_cached_latents", action="store_true", help="Fail on missing or invalid SDXL disk latents."
+    )
     return parser
 
 
@@ -179,5 +199,6 @@ if __name__ == "__main__":
     args_util.verify_command_line_training_args(args)
     args = args_util.read_config_from_file(args, parser)
 
+    determinism.configure_determinism(args)
     trainer = SdxlNetworkTrainer()
     trainer.train(args)

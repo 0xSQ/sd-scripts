@@ -1,3 +1,4 @@
+# Modified in this fork to support deterministic SDXL latent preparation.
 # latentsのdiskへの事前キャッシュを行う / cache latents to disk
 
 import argparse
@@ -11,6 +12,7 @@ from tqdm import tqdm
 
 from library import (
     config_util,
+    determinism,
     flux2_vae,
     flux_train_utils,
     flux_utils,
@@ -210,6 +212,7 @@ def setup_parser() -> argparse.ArgumentParser:
         help="[Deprecated] This option does not work. Existing .npz files are always checked. Use `--skip_cache_check` to skip the check."
         " / [非推奨] このオプションは機能しません。既存の .npz は常に検証されます。`--skip_cache_check` で検証をスキップできます。",
     )
+    determinism.add_determinism_argument(parser)
     return parser
 
 
@@ -219,4 +222,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     args = args_util.read_config_from_file(args, parser)
 
+    if args.force_deterministic and (not args.sdxl or args.flux or args.moss_image):
+        parser.error("--force_deterministic is supported for --sdxl latent preparation only.")
+    determinism.configure_determinism(args)
     cache_to_disk(args)
