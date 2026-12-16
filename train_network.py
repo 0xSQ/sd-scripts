@@ -644,6 +644,9 @@ class NetworkTrainer:
     def cast_unet(self, args):
         return True  # default for other than HunyuanImage
 
+    def checkpoint_sha256(self, path):
+        return model_io.calculate_sha256(path)
+
     def _build_metadata(
         self,
         args,
@@ -882,7 +885,7 @@ class NetworkTrainer:
             sd_model_name = args.pretrained_model_name_or_path
             if os.path.exists(sd_model_name):
                 metadata["ss_sd_model_hash"] = model_io.model_hash(sd_model_name)
-                metadata["ss_new_sd_model_hash"] = model_io.calculate_sha256(sd_model_name)
+                metadata["ss_new_sd_model_hash"] = self.checkpoint_sha256(sd_model_name)
                 sd_model_name = os.path.basename(sd_model_name)
             metadata["ss_sd_model_name"] = sd_model_name
 

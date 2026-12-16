@@ -1,5 +1,7 @@
 # Modified in this fork to support deterministic training and read-only latent caches.
 import argparse
+import os
+from concurrent.futures import ThreadPoolExecutor
 from typing import List, Optional, Union
 
 import torch
@@ -38,10 +40,35 @@ class SdxlNetworkTrainer(train_network.NetworkTrainer):
         super().__init__()
         self.vae_scale_factor = sdxl_model_util.VAE_SCALE_FACTOR
         self.is_sdxl = True
+        self._pending_hash = None
 
     def train(self, args):
         self.noise_variation = NoiseVariation.from_args(args)
-        return super().train(args)
+        path = args.pretrained_model_name_or_path
+        if args.debug_dataset or not path or not os.path.isfile(path):
+            return super().train(args)
+
+        # Overlap the full metadata hash with loading the model and preparing the dataset.
+        # Keep the result local to this training so a later run always reads its own file.
+        with ThreadPoolExecutor(max_workers=1) as worker:
+            self._pending_hash = (os.stat(path), worker.submit(model_io.calculate_sha256, path))
+            try:
+                return super().train(args)
+            finally:
+                self._pending_hash = None
+
+    def checkpoint_sha256(self, path):
+        if self._pending_hash is not None:
+            original, pending = self._pending_hash
+            digest = pending.result()
+            current = os.stat(path)
+            if (
+                os.path.samestat(original, current)
+                and original.st_size == current.st_size
+                and original.st_mtime_ns == current.st_mtime_ns
+            ):
+                return digest
+        return super().checkpoint_sha256(path)
 
     def assert_extra_args(
         self,
@@ -85,6 +112,12 @@ class SdxlNetworkTrainer(train_network.NetworkTrainer):
             vae.set_use_memory_efficient_attention_xformers(args.xformers)
 
         return sdxl_model_util.MODEL_VERSION_SDXL_BASE_V1_0, [text_encoder1, text_encoder2], vae, unet
+
+    def prepare_text_encoder_grad_ckpt_workaround(self, index, text_encoder):
+        # Transformers can already propagate gradients through the embedding output.
+        # In that case the frozen CLIP tables need no gradient buffers of their own.
+        if getattr(text_encoder, "_require_grads_hook", None) is None:
+            super().prepare_text_encoder_grad_ckpt_workaround(index, text_encoder)
 
     def get_tokenize_strategy(self, args):
         return strategy_sdxl.SdxlTokenizeStrategy(args.max_token_length, args.tokenizer_cache_dir)
