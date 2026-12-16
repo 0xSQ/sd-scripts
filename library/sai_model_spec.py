@@ -1,3 +1,4 @@
+# Modified in this fork to support checkpoint revision metadata for source archives.
 # based on https://github.com/Stability-AI/ModelSpec
 import datetime
 import hashlib
@@ -5,12 +6,12 @@ import argparse
 import base64
 import logging
 import mimetypes
-import subprocess
 from dataclasses import dataclass, field
 from io import BytesIO
 import os
 from typing import Union
 import safetensors
+from library.revision import get_source_revision
 from library.utils import setup_logging
 
 setup_logging()
@@ -282,26 +283,7 @@ def determine_implementation(
 
 def get_implementation_version() -> str:
     """Get the current implementation version as sd-scripts/{commit_hash}."""
-    try:
-        # Get the git commit hash
-        result = subprocess.run(
-            ["git", "rev-parse", "HEAD"],
-            capture_output=True,
-            text=True,
-            cwd=os.path.dirname(os.path.dirname(__file__)),  # Go up to sd-scripts root
-            timeout=5,
-        )
-
-        if result.returncode == 0:
-            commit_hash = result.stdout.strip()
-            return f"sd-scripts/{commit_hash}"
-        else:
-            logger.warning("Failed to get git commit hash, using fallback")
-            return "sd-scripts/unknown"
-
-    except (subprocess.TimeoutExpired, subprocess.SubprocessError, FileNotFoundError) as e:
-        logger.warning(f"Could not determine git commit: {e}")
-        return "sd-scripts/unknown"
+    return f"sd-scripts/{get_source_revision() or 'unknown'}"
 
 
 def file_to_data_url(file_path: str) -> str:

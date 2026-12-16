@@ -109,6 +109,14 @@ a large share of a short run. Longer runs, different optimizers and other hardwa
 give different results. The comparison checked the dtype, shape and raw bytes of all
 2,958 saved tensors. Checkpoint metadata such as timestamps can differ.
 
+## Source revision in checkpoints
+
+When installing from a source archive, set `SD_SCRIPTS_COMMIT_HASH` to the full
+Git commit ID of the extracted source. This sets `ss_sd_scripts_commit_hash` and
+the revision in `modelspec.implementation_version` without running Git. If the
+value is missing or invalid, sd-scripts checks its own Git checkout and reports
+an unknown revision when no commit is available.
+
 ## Tests
 
 Run `python -m pytest` after installing the test dependencies listed in

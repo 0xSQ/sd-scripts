@@ -1,3 +1,4 @@
+# Modified in this fork to support checkpoint revision metadata for source archives.
 """Model file I/O, hashing and metadata helpers.
 
 Hosts the routines that load Stable Diffusion / Diffusers checkpoints into
@@ -18,7 +19,6 @@ import hashlib
 import json
 import logging
 import os
-import subprocess
 import time
 from io import BytesIO
 from typing import TYPE_CHECKING, Optional
@@ -29,6 +29,7 @@ import safetensors.torch
 import library.sai_model_spec as sai_model_spec
 from library.device_utils import clean_memory_on_device
 from library.clip_text_model import wrap_clip_text_model
+from library.revision import get_source_revision
 from library.utils import setup_logging
 
 if TYPE_CHECKING:
@@ -124,10 +125,7 @@ def addnet_hash_safetensors(b):
 
 
 def get_git_revision_hash() -> str:
-    try:
-        return subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=os.path.dirname(__file__)).decode("ascii").strip()
-    except:
-        return "(unknown)"
+    return get_source_revision() or "(unknown)"
 
 
 def replace_unet_modules(unet: "UNet2DConditionModel", mem_eff_attn, xformers, sdpa):
