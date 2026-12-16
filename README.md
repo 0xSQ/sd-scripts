@@ -2,14 +2,26 @@
 
 ## About this fork
 
-I use this personal fork of [kohya-ss/sd-scripts](https://github.com/kohya-ss/sd-scripts)
-for repeatable SDXL LoRA experiments. It adds optional deterministic execution, seeded
-noise variations and CSV logging, plus optimizations for LoRA training. It runs with the
-usual sd-scripts installation and requires no separate launcher.
+This fork of [kohya-ss/sd-scripts](https://github.com/kohya-ss/sd-scripts) makes SDXL
+LoRA training faster and experiments easier to reproduce.[^fork] It uses the standard
+sd-scripts installation and training commands.
 
-See [the fork guide](docs/training-experiments.md) for commands, limitations and tests.
-The original documentation follows below. Please reproduce issues on upstream sd-scripts
-before reporting them there.
+The trainer batches LoRA weight norm transfers and Prodigy updates to reduce the time
+the CPU spends waiting for the GPU. In a direct comparison with upstream v0.13.1,
+**all 2,958 saved tensors were bit-identical**. (On an RTX 4090, the
+[eight-step benchmark](docs/training-experiments.md#performance-comparison) took
+38.0 seconds instead of 53.2 seconds, a 29% reduction.)
+
+For controlled experiments, you can enable deterministic training, vary the training
+noise independently of the main seed, and log optimizer and weight statistics to CSV
+at each step. The [fork guide](docs/training-experiments.md) covers these options,
+their limitations and the tests.
+
+The original documentation follows below. Please reproduce issues on upstream
+sd-scripts before reporting them there.
+
+[^fork]: The maintainer credits GPT-6.3 Astra Ultra with writing nearly all the code,
+    tests and documentation added in this fork.
 
 [English](./README.md) / [日本語](./README-ja.md)
 

@@ -92,6 +92,23 @@ The optimization supports the defaults, `d_coef` and `growth_rate`. Other optimi
 arguments, unsupported layouts or dtypes, and state initialization use upstream
 Prodigy. The accelerated path retains the original per-parameter reduction order.
 
+## Performance comparison
+
+One pair of deterministic SDXL LoRA runs on a GeForce RTX 4090 produced identical
+weights. Both runs used the same cached latents, seed, rank 8 adapters, batch size 2
+and eight optimizer steps. The system ran PyTorch 2.6.0+cu124 with BF16 mixed precision,
+xFormers and Prodigy 1.1.2 (`d_coef = 1.3`, `growth_rate = 1.1`, `scale_weight_norms = 1.0`).
+
+| Measure | Upstream v0.13.1 | This fork |
+| --- | ---: | ---: |
+| Wall time including startup and checkpoint saving | 53.2 s | 38.0 s |
+| Average time per step reported by the trainer | 3.77 s | 2.30 s |
+
+The 29% reduction uses wall time and excludes latent preparation. Startup accounts for
+a large share of a short run. Longer runs, different optimizers and other hardware can
+give different results. The comparison checked the dtype, shape and raw bytes of all
+2,958 saved tensors. Checkpoint metadata such as timestamps can differ.
+
 ## Tests
 
 Run `python -m pytest` after installing the test dependencies listed in
