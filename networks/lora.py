@@ -120,6 +120,9 @@ class LoRAModule(torch.nn.Module):
 
         lx = self.lora_up(lx)
 
+        # Tensor factors can broadcast or carry gradients even when their value is one.
+        if type(self.multiplier) in (int, float) and type(scale) in (int, float) and self.multiplier == scale == 1.0:
+            return org_forwarded + lx
         return org_forwarded + lx * self.multiplier * scale
 
 
