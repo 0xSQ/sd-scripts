@@ -1,3 +1,4 @@
+# Modified in this fork to support optional training noise variations.
 import gc
 import importlib
 import argparse
@@ -68,6 +69,7 @@ class NetworkTrainer:
     def __init__(self):
         self.vae_scale_factor = 0.18215
         self.is_sdxl = False
+        self.noise_variation = None
         self.run_controller = run_control.RunController(None)  # disabled until train() creates the real one
 
     # TODO 他のスクリプトと共通化する
@@ -404,7 +406,9 @@ class NetworkTrainer:
     ):
         # Sample noise, sample a random timestep for each image, and add noise to the latents,
         # with noise offset and/or multires noise if specified
-        noise, noisy_latents, timesteps = loss_util.get_noise_noisy_latents_and_timesteps(args, noise_scheduler, latents)
+        noise, noisy_latents, timesteps = loss_util.get_noise_noisy_latents_and_timesteps(
+            args, noise_scheduler, latents, variation=self.noise_variation if is_train else None
+        )
 
         # ensure the hidden state will require grad
         if args.gradient_checkpointing:

@@ -14,6 +14,7 @@ import library.model_io as model_io
 from library.dataset import DatasetGroup, MinimalDataset
 import train_network
 from library import determinism
+from library.noise_variation import NoiseVariation
 from library.utils import setup_logging
 
 setup_logging()
@@ -37,6 +38,10 @@ class SdxlNetworkTrainer(train_network.NetworkTrainer):
         super().__init__()
         self.vae_scale_factor = sdxl_model_util.VAE_SCALE_FACTOR
         self.is_sdxl = True
+
+    def train(self, args):
+        self.noise_variation = NoiseVariation.from_args(args)
+        return super().train(args)
 
     def assert_extra_args(
         self,
@@ -188,6 +193,10 @@ def setup_parser() -> argparse.ArgumentParser:
     determinism.add_determinism_argument(parser)
     parser.add_argument(
         "--require_cached_latents", action="store_true", help="Fail on missing or invalid SDXL disk latents."
+    )
+    parser.add_argument("--variation_seed", type=int, default=0, help="Unsigned 64-bit seed for an independent noise stream.")
+    parser.add_argument(
+        "--variation_strength", type=float, default=0.0, help="Mix independent noise into the training draw (0 to 1)."
     )
     return parser
 

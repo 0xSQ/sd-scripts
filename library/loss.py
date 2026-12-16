@@ -1,3 +1,4 @@
+# Modified in this fork to allow an independent training noise stream.
 """Loss / noise scheduling helpers extracted from ``library.train_util``.
 
 This module hosts the per-step loss building blocks shared by every
@@ -34,10 +35,13 @@ def get_timesteps(min_timestep: int, max_timestep: int, b_size: int, device: tor
 
 
 def get_noise_noisy_latents_and_timesteps(
-    args, noise_scheduler, latents: torch.FloatTensor
+    args, noise_scheduler, latents: torch.FloatTensor, *, variation=None
 ) -> Tuple[torch.FloatTensor, torch.FloatTensor, torch.IntTensor]:
     # Sample noise that we'll add to the latents
     noise = torch.randn_like(latents, device=latents.device)
+    # Mix only the base draw, before offsets and timestep sampling.
+    if variation is not None:
+        noise = variation.mix(noise)
     if args.noise_offset:
         if args.noise_offset_random_strength:
             noise_offset = torch.rand(1, device=latents.device) * args.noise_offset
