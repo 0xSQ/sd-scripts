@@ -1,5 +1,16 @@
 # sd-scripts
 
+## About this fork
+
+I use this personal fork of [kohya-ss/sd-scripts](https://github.com/kohya-ss/sd-scripts)
+for repeatable SDXL LoRA experiments. It adds optional deterministic execution, seeded
+noise variations and CSV logging, plus optimizations for LoRA training. It runs with the
+usual sd-scripts installation and requires no separate launcher.
+
+See [the fork guide](docs/training-experiments.md) for commands, limitations and tests.
+The original documentation follows below. Please reproduce issues on upstream sd-scripts
+before reporting them there.
+
 [English](./README.md) / [日本語](./README-ja.md)
 
 ## Table of Contents
